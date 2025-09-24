@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mente en 5</title>
+  <style>
+    :root{--bg:#0f1724;--panel:#0b1220;--accent:#10b981;--muted:#94a3b8;--tile:#111827}
+    *{box-sizing:border-box;font-family:Inter,Segoe UI,Segoe,Arial,Helvetica,sans-serif}
+    body{margin:0;background:linear-gradient(180deg,#021022 0%, #08202b 100%);color:#e6eef6;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px}
+    .app{width:100%;max-width:980px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.08));border-radius:12px;padding:18px;box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+    header{display:flex;gap:16px;align-items:center}
+    .cover{width:120px;height:120px;border-radius:8px;background:linear-gradient(135deg,#8b5cf6,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:4px 0 0;color:var(--muted);font-size:13px}
+
+    .controls{display:flex;gap:12px;margin-top:14px;flex-wrap:wrap}
+    .players{display:flex;gap:8px;flex-wrap:wrap}
+    .player-input{display:flex;gap:6px;align-items:center}
+    input[type="text"]{padding:6px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    button{background:var(--accent);border:none;padding:8px 10px;border-radius:8px;color:#042018;font-weight:700;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+
+    .board-and-side{display:flex;gap:18px;margin-top:18px}
+    .board{background:rgba(255,255,255,0.02);padding:12px;border-radius:8px;flex:1}
+    .grid{display:grid;grid-template-rows:repeat(6,48px);gap:8px}
+    .row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+    .tile{background:rgba(255,255,255,0.03);border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+    .tile.correct{background:#16a34a;color:white}
+    .tile.present{background:#f59e0b;color:white}
+    .tile.absent{background:#374151;color:#9ca3af}
+
+    .keyboard{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+    .krow{display:flex;gap:8px;justify-content:center}
+    .key{padding:10px 12px;border-radius:6px;background:rgba(255,255,255,0.03);border:none;color:inherit;cursor:pointer;min-width:34px}
+    .key.wide{min-width:64px}
+
+    .side{width:260px}
+    .scoreboard{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px}
+    .player-card{display:flex;justify-content:space-between;padding:6px 8px;border-radius:6px;margin-bottom:6px;background:rgba(255,255,255,0.01)}
+    small{color:var(--muted)}
+
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+
+    /* modal */
+    .modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(rgba(2,6,23,0.6),rgba(2,6,23,0.6));}
+    .modal-card{background:linear-gradient(180deg,#021827,#06202a);padding:18px;border-radius:10px;max-width:720px;width:100%}
+    .grid-2{display:grid;grid-template-columns:1fr 200px;gap:12px}
+
+    @media(max-width:880px){.board-and-side{flex-direction:column}.side{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="app" role="application">
+    <header>
+      <div class="cover">Mente<br>en 5</div>
+      <div>
+        <h1>Adivina la palabra — <small style="color:var(--muted)">Hasta 7 jugadores</small></h1>
+        <p class="lead">Gana quien obtenga mejores resultados después de una ronda por jugador.</p>
+        <div class="controls">
+          <div class="players" id="playersContainer">
+            <!-- player inputs injected -->
+          </div>
+          <button id="startBtn">Iniciar juego</button>
+          <button class="ghost" id="resetBtn">Reiniciar</button>
+          <button class="ghost" id="instrBtn">Instrucciones</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="board-and-side">
+      <main class="board">
+        <div id="gameTitle" style="font-weight:700;margin-bottom:8px">Palabra actual: <span id="currentWordLabel">—</span></div>
+        <div class="grid" id="grid"></div>
+        <div class="keyboard" id="keyboard"></div>
+      </main>
+
+      <aside class="side">
+        <div class="scoreboard">
+          <h3 style="margin:6px 0">Turno</h3>
+          <div id="turnDisplay" style="font-weight:800;color:var(--accent)">—</div>
+          <h3 style="margin:10px 0 6px">Marcador</h3>
+          <div id="scoreboard"></div>
+          <div style="margin-top:8px"><small>Jugadores max: 7</small></div>
+        </div>
+        <div style="margin-top:12px;background:rgba(255,255,255,0.02);padding:10px;border-radius:8px">
+          <strong>Acciones</strong>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="nextPlayerBtn" class="ghost">Siguiente jugador</button>
+            <button id="revealBtn" class="ghost">Revelar palabra</button>
+          </div>
+          <div style="margin-top:8px"><small></small></div>
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      Diseñado por: Equipo #8
+    </footer>
+  </div>
+
+  <!-- Instrucciones modal -->
+  <div id="modal" class="modal" style="display:none">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h2 style="margin:0">Instrucciones</h2>
+        <button id="closeModal" class="ghost">Cerrar</button>
+      </div>
+      <div class="grid-2">
+        <div>
+          <p><strong>Objetivo:</strong> Adivinar la palabra secreta referente a ingenieria de 5 letras en 6 intentos. Cada jugador tiene su turno y registra su desempeño.</p>
+          <ol>
+            <li>Antes de iniciar, introduzcan hasta 7 nombres de jugadores.</li>
+            <li>Presiona "Iniciar juego". El sistema escogerá una palabra al azar.</li>
+            <li>El jugador activo escribe palabras usando el teclado en pantalla o su teclado físico y pulsa Enter.</li>
+            <li>Colores: <span style="color:#16a34a;font-weight:700">Verde</span>=correcto (letra y lugar), <span style="color:#f59e0b;font-weight:700">Amarillo</span>=letra presente en otra posición, <span style="color:#9ca3af">Gris</span>=no está.</li>
+            <li>Cada jugador tiene máximo 6 intentos. Se registra el número de intentos usados y si adivina o no.
+            </li>
+            <li>Al terminar la ronda de los 7 jugadores (o cuando finalicen), el marcador muestra quién ganó (mejor desempeño: adivinó, y menos intentos).</li>
+          </ol>
+        </div>
+        <div>
+          <h4>Justificación / habilidades</h4>
+          <p>Este juego entrena <em>pensamiento lógico, atención al detalle</em> y <em>procesamiento lingüístico</em>.
+          <ul>
+            <li>Teclado virtual</li>
+            <li>Marcador y control de turnos</li>
+            <li>Carátula y pantalla de instrucciones</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ------------------- Configuración -------------------
+    const maxPlayers = 7;
+    const wordLength = 5;
+    const maxGuesses = 6;
+
+    // Lista pequeña de ejemplo (palabras de 5 letras en español). Pueden ampliarla.
+    const wordList = ["MOTOR","ACERO","DATOS","REDES","NODOS","VOLTS","ROBOT","FLUJO","DIODO","LIBRO",]
+
+    // ------------------- Estado del juego -------------------
+    let players = [];
+    let currentPlayerIndex = 0;
+    let secretWord = "";
+    let gridState = []; // array of rows, each row array of letters & status
+    let currentRow = 0;
+    let currentCol = 0;
+
+    // --------------- Elementos DOM ---------------
+    const playersContainer = document.getElementById('playersContainer');
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const instrBtn = document.getElementById('instrBtn');
+    const gridEl = document.getElementById('grid');
+    const keyboardEl = document.getElementById('keyboard');
+    const scoreboardEl = document.getElementById('scoreboard');
+    const turnDisplay = document.getElementById('turnDisplay');
+    const currentWordLabel = document.getElementById('currentWordLabel');
+    const nextPlayerBtn = document.getElementById('nextPlayerBtn');
+    const revealBtn = document.getElementById('revealBtn');
+
+    const modal = document.getElementById('modal');
+    const closeModal = document.getElementById('closeModal');
+
+    // ------------------- Inicialización UI -------------------
+    function createPlayerInputs(){
+      playersContainer.innerHTML = '';
+      for(let i=0;i<maxPlayers;i++){
+        const div = document.createElement('div');
+        div.className = 'player-input';
+        div.innerHTML = `<label style="font-size:12px">J${i+1}</label><input type="text" placeholder="Jugador ${i+1}" id="playerName${i+1}" value="Jugador ${i+1}">`;
+        playersContainer.appendChild(div);
+      }
+    }
+
+    function buildGrid(){
+      gridEl.innerHTML = '';
+      for(let r=0;r<maxGuesses;r++){
+        const row = document.createElement('div');
+        row.className = 'row';
+        for(let c=0;c<wordLength;c++){
+          const tile = document.createElement('div');
+          tile.className = 'tile';
+          tile.dataset.r = r; tile.dataset.c = c;
+          row.appendChild(tile);
+        }
+        gridEl.appendChild(row);
+      }
+    }
+
+    function buildKeyboard(){
+      const rows = ['QWERTYUIOP','ASDFGHJKLÑ','ZXCVBNM'];
+      keyboardEl.innerHTML='';
+      rows.forEach((r,i)=>{
+        const div = document.createElement('div'); div.className='krow';
+        for(const ch of r){
+          const btn = document.createElement('button'); btn.className='key'; btn.textContent = ch; btn.dataset.letter = ch;
+          btn.addEventListener('click',()=>handleKey(ch));
+          div.appendChild(btn);
+        }
+        if(i===2){
+          const enter = document.createElement('button'); enter.className='key wide'; enter.textContent='ENTER'; enter.addEventListener('click',()=>handleKey('ENTER'));
+          const back = document.createElement('button'); back.className='key wide'; back.textContent='←'; back.addEventListener('click',()=>handleKey('BACK'));
+          div.insertBefore(enter, div.firstChild);
+          div.appendChild(back);
+        }
+        keyboardEl.appendChild(div);
+      });
+    }
+
+    // ------------------- Lógica -------------------
+    function startGame(){
+      // leer nombres
+      players = [];
+      for(let i=0;i<maxPlayers;i++){
+        const name = document.getElementById(`playerName${i+1}`).value.trim() || `Jugador ${i+1}`;
+        players.push({name,score:0,played:false,guesses:[]});
+      }
+      currentPlayerIndex = 0;
+      pickWord();
+      resetGridState();
+      renderScoreboard();
+      updateTurnDisplay();
+      modal.style.display='none';
+    }
+
+    function pickWord(){
+      secretWord = wordList[Math.floor(Math.random()*wordList.length)].toUpperCase();
+      currentWordLabel.textContent = '—'; // oculto para juego en clase; si quieren mostrar, cambiar aquí
+      console.log('Palabra (solo para desarrolladores):', secretWord);
+    }
+
+    function resetGridState(){
+      gridState = Array.from({length:maxGuesses},()=>Array.from({length:wordLength},()=>({letter:'',status:''})))
+      currentRow = 0; currentCol = 0;
+      renderGrid();
+    }
+
+    function renderGrid(){
+      for(let r=0;r<maxGuesses;r++){
+        for(let c=0;c<wordLength;c++){
+          const tile = gridEl.querySelector(`.tile[data-r='${r}'][data-c='${c}']`);
+          const cell = gridState[r][c];
+          tile.textContent = cell.letter || '';
+          tile.classList.remove('correct','present','absent');
+          if(cell.status) tile.classList.add(cell.status);
+        }
+      }
+    }
+
+    function handleKey(key){
+      if(key === 'ENTER') return submitGuess();
+      if(key === 'BACK') return deleteLetter();
+      if(/[A-ZÑ]/.test(key)){
+        if(currentCol<wordLength){
+          gridState[currentRow][currentCol].letter = key;
+          currentCol++;
+          renderGrid();
+        }
+      }
+    }
+
+    function deleteLetter(){
+      if(currentCol>0){
+        currentCol--; gridState[currentRow][currentCol].letter=''; renderGrid();
+      }
+    }
+
+    function submitGuess(){
+      const guess = gridState[currentRow].map(c=>c.letter).join('');
+      if(guess.length!==wordLength){alert('La palabra debe tener '+wordLength+' letras');return}
+      // Validación básica: letras solo (no comprobamos diccionario completo)
+      evaluateGuess(guess);
+    }
+
+    function evaluateGuess(guessRaw){
+      const guess = guessRaw.toUpperCase();
+      const secret = secretWord.toUpperCase();
+      // preparar conteo
+      const secretArr = secret.split('');
+      const resultStatus = Array(wordLength).fill('absent');
+
+      // primera pasada: correctas
+      for(let i=0;i<wordLength;i++){
+        if(guess[i]===secret[i]){ resultStatus[i]='correct'; secretArr[i]=null; }
+      }
+      // segunda pasada: presentes
+      for(let i=0;i<wordLength;i++){
+        if(resultStatus[i]==='correct') continue;
+        const idx = secretArr.indexOf(guess[i]);
+        if(idx!==-1){ resultStatus[i]='present'; secretArr[idx]=null }
+      }
+      // aplicar estados
+      for(let i=0;i<wordLength;i++){
+        gridState[currentRow][i].status = resultStatus[i];
+      }
+      renderGrid();
+
+      // actualizar teclado
+      updateKeyboardColors();
+
+      // registrar intento
+      players[currentPlayerIndex].guesses.push({word:guess,attempt:currentRow+1,status:resultStatus});
+
+      // si ganó
+      if(guess===secret){
+        players[currentPlayerIndex].played = true;
+        players[currentPlayerIndex].score = players[currentPlayerIndex].score + (100 - (currentRow*10)); // ejemplo de puntaje
+        alert(players[currentPlayerIndex].name + ' adivinó la palabra en ' + (currentRow+1) + ' intentos!');
+        // bloquear más intentos para este jugador
+        disableInput();
+      } else {
+        currentRow++;
+        currentCol=0;
+        if(currentRow>=maxGuesses){
+          // se acabaron intentos
+          players[currentPlayerIndex].played=true;
+          players[currentPlayerIndex].score = players[currentPlayerIndex].score + 0; // sin puntos
+          alert(players[currentPlayerIndex].name + ' no adivinó. La palabra era: ' + secret);
+          disableInput();
+        }
+      }
+      renderScoreboard();
+    }
+
+    function updateKeyboardColors(){
+      // Determinar color por historial de intentos del jugador actual
+      const keys = keyboardEl.querySelectorAll('.key');
+      keys.forEach(k=>{k.style.opacity=1;k.disabled=false});
+      // recorrer intentos
+      const seen = {};
+      players[currentPlayerIndex].guesses.forEach(g=>{
+        g.word.split('').forEach((ch,i)=>{
+          const st = g.status[i];
+          const prev = seen[ch];
+          if(prev==='correct') return; // correct > present > absent
+          if(st==='correct') seen[ch]='correct';
+          else if(st==='present' && prev!=='present') seen[ch]='present';
+          else if(!prev) seen[ch]=st;
+        })
+      })
+      keys.forEach(k=>{
+        const ch = k.dataset.letter;
+        const st = seen[ch];
+        k.classList.remove('correct','present','absent');
+        if(st) k.classList.add(st);
+      })
+    }
+
+    function disableInput(){
+      // bloquear teclado
+      const keys = keyboardEl.querySelectorAll('.key'); keys.forEach(k=>k.disabled=true);
+      // opcional: mostrar botón siguiente
+    }
+
+    function enableInput(){
+      const keys = keyboardEl.querySelectorAll('.key'); keys.forEach(k=>k.disabled=false);
+    }
+
+    function renderScoreboard(){
+      scoreboardEl.innerHTML='';
+      players.forEach((p,idx)=>{
+        const div = document.createElement('div'); div.className='player-card';
+        div.innerHTML = `<div>${idx+1}. ${p.name}</div><div style="text-align:right"><div style="font-weight:800">${p.score}</div><small>${p.played? 'Jugó' : 'Pendiente'}</small></div>`;
+        scoreboardEl.appendChild(div);
+      })
+    }
+
+    function updateTurnDisplay(){
+      turnDisplay.textContent = players[currentPlayerIndex].name + ' (Jugador ' + (currentPlayerIndex+1) + ')';
+    }
+
+    function nextPlayer(){
+      // avanzar índice y resetear tablero para el siguiente jugador
+      currentPlayerIndex = (currentPlayerIndex+1) % players.length;
+      // nuevo secreto (opcional): cada jugador puede tener una palabra distinta o la misma
+      pickWord();
+      resetGridState();
+      enableInput();
+      updateTurnDisplay();
+    }
+
+    function revealWord(){
+      alert('Palabra secreta: ' + secretWord);
+      currentWordLabel.textContent = secretWord;
+    }
+
+    // --------------- Eventos ---------------
+    startBtn.addEventListener('click',()=>{
+      startGame();
+    });
+    resetBtn.addEventListener('click',()=>{
+      if(confirm('Reiniciar todo?')){location.reload()}
+    });
+    instrBtn.addEventListener('click',()=>{modal.style.display='flex'});
+    closeModal.addEventListener('click',()=>{modal.style.display='none'});
+    nextPlayerBtn.addEventListener('click',()=>{nextPlayer();});
+    revealBtn.addEventListener('click',()=>{revealWord();});
+
+    // teclado físico
+    document.addEventListener('keydown',(e)=>{
+      const key = e.key.toUpperCase();
+      if(key==='ENTER') handleKey('ENTER');
+      else if(key==='BACKSPACE') handleKey('BACK');
+      else if(/^[A-ZÑ]$/.test(key)) handleKey(key);
+    });
+
+    // --------------- Inicio ---------------
+    createPlayerInputs();
+    buildGrid();
+    buildKeyboard();
+    renderScoreboard();
+    // mostrar modal de instrucciones al inicio
+    setTimeout(()=>{modal.style.display='flex'},300);
+
+  </script>
+</body>
+</html>
